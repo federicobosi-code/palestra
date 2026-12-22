@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GymTrack — Schede</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --card: #171c23;
+      --card-2: #1f2630;
+      --text: #eef2f6;
+      --muted: #9aa6b2;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --border: #2a3340;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .app { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin: 0 0 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+    button, input {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    input { background: var(--card-2); color: var(--text); width: 100%; }
+    button {
+      background: var(--card-2);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #06131a; border: none; }
+    button.danger { background: transparent; color: var(--danger); border-color: rgba(239,68,68,.4); }
+    button.active { outline: 2px solid var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .exercise {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      background: var(--card-2);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .grid-add {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (max-width: 640px) {
+      .grid-add { grid-template-columns: 1fr 1fr; }
+      .grid-add button { grid-column: span 2; }
+    }
+    .small { padding: 7px 10px; font-size: 0.85rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <h1>GymTrack</h1>
+      <div class="row">
+        <button class="small" onclick="exportData()">Esporta</button>
+        <button class="small" onclick="document.getElementById('importFile').click()">Importa</button>
+        <input id="importFile" type="file" accept=".json" style="display:none" onchange="importData(event)" />
+      </div>
+    </div>
+
+    <div id="tabs" class="tabs"></div>
+
+    <div class="card">
+      <div class="row">
+        <input id="routineName" placeholder="Nome scheda" />
+        <button class="primary" onclick="renameRoutine()">Rinomina</button>
+        <button class="small" onclick="addRoutine()">+ Nuova scheda</button>
+        <button class="danger small" onclick="deleteRoutine()">Elimina scheda</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Aggiungi esercizio</strong>
+      <div class="grid-add">
+        <input id="exName" placeholder="Nome esercizio" />
+        <input id="exSets" placeholder="Serie (es. 3)" />
+        <input id="exReps" placeholder="Rep (es. 8-12)" />
+        <input id="exWeight" placeholder="Kg / Note" />
+        <button class="primary" onclick="addExercise()">Aggiungi</button>
+      </div>
+      <div id="exercises"></div>
+    </div>
+
+    <p class="muted">Dati salvati in locale nel browser. Usa Esporta per backup.</p>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gymtrack_v1';
+    const defaultData = {
+      activeId: 'r1',
+      routines: [
+        {
+          id: 'r1',
+          name: 'Scheda 1',
+          exercises: [
+            { id: 'e1', name: 'Lat machine supina', sets: '3', reps: '8-10', weight: '55 kg' },
+            { id: 'e2', name: 'Push-up', sets: '3', reps: '12', weight: 'corpo libero' }
+          ]
+        },
+        { id: 'r2', name: 'Scheda 2', exercises: [] },
+        { id: 'r3', name: 'Scheda 3', exercises: [] },
+        { id: 'r4', name: 'Scheda 4', exercises: [] }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultData);
+        const parsed = JSON.parse(raw);
+        if (!parsed.routines?.length) return structuredClone(defaultData);
+        return parsed;
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function currentRoutine() {
+      return state.routines.find(r => r.id === state.activeId) || state.routines[0];
+    }
+
+    function render() {
+      const r = currentRoutine();
+      state.activeId = r.id;
+
+      const tabsEl = document.getElementById('tabs');
+      tabsEl.innerHTML = '';
+      state.routines.forEach(item => {
+        const btn = document.createElement('button');
+        btn.textContent = item.name;
+        btn.className = item.id === r.id ? 'active' : '';
+        btn.onclick = () => { state.activeId = item.id; saveState(); };
+        tabsEl.appendChild(btn);
+      });
+
+      document.getElementById('routineName').value = r.name;
+
+      const exEl = document.getElementById('exercises');
+      if (!r.exercises.length) {
+        exEl.innerHTML = '<p class="meta">Nessun esercizio in questa scheda.</p>';
+        return;
+      }
+      exEl.innerHTML = '';
+      r.exercises.forEach(ex => {
+        const box = document.createElement('div');
+        box.className = 'exercise';
+        box.innerHTML = `
+          <div>
+            <strong>${escapeHtml(ex.name)}</strong>
+            <div class="meta">${escapeHtml(ex.sets || '-')} serie · ${escapeHtml(ex.reps || '-')} rep · ${escapeHtml(ex.weight || '-')}</div>
+          </div>
+          <div class="row">
+            <button class="small" onclick="editWeight('${ex.id}')">Kg/Note</button>
+            <button class="danger small" onclick="deleteExercise('${ex.id}')">Elimina</button>
+          </div>
+        `;
+        exEl.appendChild(box);
+      });
+    }
+
+    function renameRoutine() {
+      const val = document.getElementById('routineName').value.trim();
+      if (!val) return;
+      currentRoutine().name = val;
+      saveState();
+    }
+
+    function addRoutine() {
+      const id = 'r_' + Date.now();
+      state.routines.push({ id, name: 'Nuova scheda', exercises: [] });
+      state.activeId = id;
+      saveState();
+    }
+
+    function deleteRoutine() {
+      if (state.routines.length <= 1) return alert('Deve restare almeno una scheda.');
+      state.routines = state.routines.filter(r => r.id !== currentRoutine().id);
+      state.activeId = state.routines[0].id;
+      saveState();
+    }
+
+    function addExercise() {
+      const name = document.getElementById('exName').value.trim();
+      if (!name) return;
+      const sets = document.getElementById('exSets').value.trim();
+      const reps = document.getElementById('exReps').value.trim();
+      const weight = document.getElementById('exWeight').value.trim();
+
+      currentRoutine().exercises.push({ id: 'e_' + Date.now(), name, sets, reps, weight });
+      document.getElementById('exName').value = '';
+      document.getElementById('exWeight').value = '';
+      saveState();
+    }
+
+    function editWeight(id) {
+      const ex = currentRoutine().exercises.find(e => e.id === id);
+      if (!ex) return;
+      const next = prompt('Aggiorna Kg / Note:', ex.weight || '');
+      if (next === null) return;
+      ex.weight = next.trim();
+      saveState();
+    }
+
+    function deleteExercise(id) {
+      const r = currentRoutine();
+      r.exercises = r.exercises.filter(e => e.id !== id);
+      saveState();
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'gymtrack-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.routines) || !parsed.routines.length) throw new Error();
+          state = parsed;
+          saveState();
+        } catch {
+          alert('File JSON non valido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    render();
+  </script>
+</body>
+</html>
