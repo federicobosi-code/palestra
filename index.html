@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GymTrack — Schede & Progressi</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --card: #171c23;
+      --card-2: #1f2630;
+      --text: #eef2f6;
+      --muted: #9aa6b2;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --border: #2a3340;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .app { max-width: 820px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin: 0; }
+    h2 { font-size: 1.05rem; margin: 0 0 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+    button, input, select {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    input, select { background: var(--card-2); color: var(--text); width: 100%; }
+    button {
+      background: var(--card-2);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #06131a; border: none; }
+    button.ok { background: var(--ok); color: #05160c; border: none; }
+    button.danger { background: transparent; color: var(--danger); border-color: rgba(239,68,68,.4); }
+    button.active { outline: 2px solid var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .exercise {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .ex-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .sets-list { margin-top: 10px; display: grid; gap: 8px; }
+    .set-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      background: var(--card);
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .set-label { font-weight: 700; font-size: 0.85rem; color: var(--accent); }
+    .grid-add {
+      display: grid;
+      grid-template-columns: 2fr 90px 120px auto;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (max-width: 640px) {
+      .grid-add { grid-template-columns: 1fr 1fr; }
+      .grid-add button { grid-column: span 2; }
+      .set-row { grid-template-columns: 64px 1fr 1fr auto; padding: 6px; gap: 6px; }
+    }
+    .small { padding: 7px 10px; font-size: 0.85rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .history-item {
+      border-top: 1px solid var(--border);
+      padding: 10px 0;
+    }
+    .history-item:first-child { border-top: none; padding-top: 0; }
+    .pill {
+      display: inline-block;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.8rem;
+      margin-right: 6px;
+      margin-top: 4px;
+    }
+    .chart-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    svg { width: 100%; height: 180px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+      <h1>GymTrack</h1>
+      <div class="row">
+        <button id="viewWorkoutBtn" class="small active" onclick="setView('workout')">Schede</button>
+        <button id="viewHistoryBtn" class="small" onclick="setView('history')">Progressi</button>
+        <button class="small" onclick="exportData()">Esporta</button>
+        <button class="small" onclick="document.getElementById('importFile').click()">Importa</button>
+        <input id="importFile" type="file" accept=".json" style="display:none" onchange="importData(event)" />
+      </div>
+    </div>
+
+    <div id="workoutView">
+      <div id="tabs" class="tabs"></div>
+
+      <div class="card">
+        <div class="row">
+          <input id="routineName" placeholder="Nome scheda" style="flex:1; min-width:160px; width:auto;" />
+          <button class="primary" onclick="renameRoutine()">Rinomina</button>
+          <button class="small" onclick="addRoutine()">+ Nuova scheda</button>
+          <button class="danger small" onclick="deleteRoutine()">Elimina scheda</button>
+        </div>
+        <div class="row" style="margin-top:10px; justify-content:space-between;">
+          <div class="row" style="flex:1;">
+            <span class="muted">Data sessione:</span>
+            <input id="sessionDate" type="date" style="max-width:180px;" onchange="changeSessionDate(this.value)" />
+          </div>
+          <button class="ok" onclick="saveSessionToHistory()">Salva sessione nei progressi</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Aggiungi esercizio</h2>
+        <div class="grid-add">
+          <input id="exName" placeholder="Nome esercizio" />
+          <input id="exSetsCount" type="number" min="1" max="12" value="3" placeholder="N. serie" />
+          <input id="exTargetReps" placeholder="Rep target (es. 6-8-10)" />
+          <button class="primary" onclick="addExercise()">Aggiungi</button>
+        </div>
+        <div id="exercises"></div>
+      </div>
+    </div>
+
+    <div id="historyView" style="display:none;">
+      <div class="card">
+        <h2>Grafico progressi (Kg massimi per sessione)</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <select id="progressExerciseSelect" onchange="renderProgress()" style="max-width:340px;"></select>
+        </div>
+        <div class="chart-box">
+          <svg id="progressChart" viewBox="0 0 600 180"></svg>
+          <div id="chartSummary" class="meta"></div>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <p class="muted">Salvataggio automatico in locale nel browser. Usa Esporta per backup JSON.</p>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gymtrack_v2';
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    const defaultData = {
+      view: 'workout',
+      sessionDate: todayStr(),
+      activeId: 'r1',
+      routines: [
+        {
+          id: 'r1',
+          name: 'Scheda 1',
+          exercises: [
+            {
+              id: 'e1',
+              name: 'Lat machine supina',
+              targetReps: '6-8-10',
+              sets: [
+                { reps: '6', weight: '60' },
+                { reps: '8', weight: '55' },
+                { reps: '10', weight: '50' }
+              ]
+            }
+          ]
+        },
+        { id: 'r2', name: 'Scheda 2', exercises: [] },
+        { id: 'r3', name: 'Scheda 3', exercises: [] },
+        { id: 'r4', name: 'Scheda 4', exercises: [] }
+      ],
+      history: []
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultData);
+        const parsed = JSON.parse(raw);
+        if (!parsed.routines?.length) return structuredClone(defaultData);
+        parsed.history = Array.isArray(parsed.history) ? parsed.history : [];
+        parsed.sessionDate = parsed.sessionDate || todayStr();
+        parsed.view = parsed.view || 'workout';
+        return parsed;
+      } catch {
+        return structuredClone(defaultData);
+      }
+    }
+
+    function saveState(shouldRender = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (shouldRender) render();
+    }
+
+    function currentRoutine() {
+      return state.routines.find(r => r.id === state.activeId) || state.routines[0];
+    }
+
+    function setView(view) {
+      state.view = view;
+      saveState();
+    }
+
+    function changeSessionDate(val) {
+      if (val) {
+        state.sessionDate = val;
+        saveState(false);
+      }
+    }
+
+    function render() {
+      const isWorkout = state.view !== 'history';
+      document.getElementById('workoutView').style.display = isWorkout ? '' : 'none';
+      document.getElementById('historyView').style.display = isWorkout ? 'none' : '';
+      document.getElementById('viewWorkoutBtn').classList.toggle('active', isWorkout);
+      document.getElementById('viewHistoryBtn').classList.toggle('active', !isWorkout);
+
+      if (isWorkout) {
+        renderWorkout();
+      } else {
+        renderProgress();
+      }
+    }
+
+    function renderWorkout() {
+      const r = currentRoutine();
+      state.activeId = r.id;
+
+      const tabsEl = document.getElementById('tabs');
+      tabsEl.innerHTML = '';
+      state.routines.forEach(item => {
+        const btn = document.createElement('button');
+        btn.textContent = item.name;
+        btn.className = item.id === r.id ? 'active' : '';
+        btn.onclick = () => { state.activeId = item.id; saveState(); };
+        tabsEl.appendChild(btn);
+      });
+
+      document.getElementById('routineName').value = r.name;
+      document.getElementById('sessionDate').value = state.sessionDate;
+
+      const exEl = document.getElementById('exercises');
+      if (!r.exercises.length) {
+        exEl.innerHTML = '<p class="meta">Nessun esercizio in questa scheda.</p>';
+        return;
+      }
+
+      exEl.innerHTML = '';
+      r.exercises.forEach(ex => {
+        const box = document.createElement('div');
+        box.className = 'exercise';
+
+        const setsHtml = (ex.sets || []).map((s, idx) => `
+          <div class="set-row">
+            <span class="set-label">Serie ${idx + 1}</span>
+            <input type="text" inputmode="decimal" placeholder="Kg" value="${escapeAttr(s.weight)}"
+              onchange="updateSet('${ex.id}', ${idx}, 'weight', this.value)" />
+            <input type="text" inputmode="numeric" placeholder="Rep" value="${escapeAttr(s.reps)}"
+              onchange="updateSet('${ex.id}', ${idx}, 'reps', this.value)" />
+            <button class="danger small" onclick="removeSet('${ex.id}', ${idx})" title="Rimuovi serie">✕</button>
+          </div>
+        `).join('');
+
+        box.innerHTML = `
+          <div class="ex-head">
+            <div>
+              <strong>${escapeHtml(ex.name)}</strong>
+              <div class="meta">Target: ${escapeHtml(ex.targetReps || '-')} · ${ex.sets.length} serie</div>
+            </div>
+            <div class="row">
+              <button class="small" onclick="addSet('${ex.id}')">+ Serie</button>
+              <button class="danger small" onclick="deleteExercise('${ex.id}')">Elimina</button>
+            </div>
+          </div>
+          <div class="sets-list">${setsHtml}</div>
+        `;
+        exEl.appendChild(box);
+      });
+    }
+
+    function renameRoutine() {
+      const val = document.getElementById('routineName').value.trim();
+      if (!val) return;
+      currentRoutine().name = val;
+      saveState();
+    }
+
+    function addRoutine() {
+      const id = 'r_' + Date.now();
+      state.routines.push({ id, name: 'Nuova scheda', exercises: [] });
+      state.activeId = id;
+      saveState();
+    }
+
+    function deleteRoutine() {
+      if (state.routines.length <= 1) return alert('Deve restare almeno una scheda.');
+      state.routines = state.routines.filter(r => r.id !== currentRoutine().id);
+      state.activeId = state.routines[0].id;
+      saveState();
+    }
+
+    function addExercise() {
+      const name = document.getElementById('exName').value.trim();
+      if (!name) return;
+      const count = Math.max(1, Math.min(12, parseInt(document.getElementById('exSetsCount').value, 10) || 3));
+      const targetReps = document.getElementById('exTargetReps').value.trim();
+      const sets = Array.from({ length: count }, () => ({ weight: '', reps: '' }));
+
+      currentRoutine().exercises.push({
+        id: 'e_' + Date.now(),
+        name,
+        targetReps,
+        sets
+      });
+      document.getElementById('exName').value = '';
+      document.getElementById('exTargetReps').value = '';
+      saveState();
+    }
+
+    function addSet(exId) {
+      const ex = currentRoutine().exercises.find(e => e.id === exId);
+      if (!ex) return;
+      const last = ex.sets[ex.sets.length - 1] || { weight: '', reps: '' };
+      ex.sets.push({ weight: last.weight, reps: last.reps });
+      saveState();
+    }
+
+    function updateSet(exId, idx, field, val) {
+      const ex = currentRoutine().exercises.find(e => e.id === exId);
+      if (!ex || !ex.sets[idx]) return;
+      ex.sets[idx][field] = val.trim();
+      saveState(false);
+    }
+
+    function removeSet(exId, idx) {
+      const ex = currentRoutine().exercises.find(e => e.id === exId);
+      if (!ex || ex.sets.length <= 1) return alert('Deve restare almeno una serie.');
+      ex.sets.splice(idx, 1);
+      saveState();
+    }
+
+    function deleteExercise(exId) {
+      const r = currentRoutine();
+      r.exercises = r.exercises.filter(e => e.id !== exId);
+      saveState();
+    }
+
+    function parseNum(v) {
+      const n = parseFloat(String(v || '').replace(',', '.'));
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function saveSessionToHistory() {
+      const r = currentRoutine();
+      if (!r.exercises.length) return alert('Aggiungi almeno un esercizio prima di salvare.');
+
+      const entry = {
+        id: 'h_' + Date.now(),
+        date: state.sessionDate || todayStr(),
+        routineName: r.name,
+        exercises: r.exercises.map(ex => ({
+          name: ex.name,
+          sets: ex.sets.map((s, i) => ({
+            set: i + 1,
+            weight: s.weight || '',
+            reps: s.reps || ''
+          }))
+        }))
+      };
+
+      state.history.unshift(entry);
+      saveState(false);
+      alert('Sessione salvata in Progressi.');
+    }
+
+    function getAllExerciseNames() {
+      const names = new Set();
+      state.routines.forEach(r => r.exercises.forEach(e => names.add(e.name)));
+      state.history.forEach(h => h.exercises.forEach(e => names.add(e.name)));
+      return Array.from(names).sort((a, b) => a.localeCompare(b, 'it'));
+    }
+
+    function renderProgress() {
+      const names = getAllExerciseNames();
+      const select = document.getElementById('progressExerciseSelect');
+      const prevSelected = select.value;
+
+      select.innerHTML = names.length
+        ? names.map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('')
+        : '<option value="">Nessun esercizio</option>';
+
+      if (prevSelected && names.includes(prevSelected)) {
+        select.value = prevSelected;
+      }
+
+      const selectedEx = select.value;
+      const points = [];
+
+      [...state.history]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .forEach(session => {
+          const found = session.exercises.find(e => e.name === selectedEx);
+          if (!found) return;
+          const weights = found.sets.map(s => parseNum(s.weight)).filter(n => n !== null);
+          if (!weights.length) return;
+          points.push({
+            date: session.date,
+            maxKg: Math.max(...weights),
+            setsText: found.sets.map(s => `S${s.set}: ${s.weight || '-'}kg×${s.reps || '-'}`).join(' · ')
+          });
+        });
+
+      drawChart(points, selectedEx);
+
+      const listEl = document.getElementById('historyList');
+      if (!state.history.length) {
+        listEl.innerHTML = '<p class="meta">Nessuna sessione salvata. Nella scheda tocca "Salva sessione nei progressi".</p>';
+        return;
+      }
+
+      listEl.innerHTML = state.history.map(h => `
+        <div class="history-item">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${escapeHtml(h.date)} — ${escapeHtml(h.routineName)}</strong>
+            <button class="danger small" onclick="deleteHistory('${h.id}')">Elimina</button>
+          </div>
+          ${h.exercises.map(ex => `
+            <div class="meta">
+              <strong>${escapeHtml(ex.name)}:</strong>
+              ${ex.sets.map(s => `<span class="pill">S${s.set}: ${escapeHtml(s.weight || '-')} kg × ${escapeHtml(s.reps || '-')}</span>`).join('')}
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
+    }
+
+    function drawChart(points, name) {
+      const svg = document.getElementById('progressChart');
+      const summary = document.getElementById('chartSummary');
+
+      if (!name || points.length < 1) {
+        svg.innerHTML = '<text x="300" y="95" text-anchor="middle" fill="#9aa6b2" font-size="14">Salva almeno una sessione con i kg per vedere il grafico</text>';
+        summary.textContent = '';
+        return;
+      }
+
+      const W = 600, H = 180, padX = 46, padY = 24;
+      const vals = points.map(p => p.maxKg);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const span = maxV === minV ? 1 : maxV - minV;
+
+      const coords = points.map((p, i) => {
+        const x = points.length === 1
+          ? W / 2
+          : padX + (i / (points.length - 1)) * (W - padX * 2);
+        const y = H - padY - ((p.maxKg - minV) / span) * (H - padY * 2);
+        return { ...p, x, y };
+      });
+
+      const polyline = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const dots = coords.map(c => `
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="#38bdf8" />
+        <text x="${c.x.toFixed(1)}" y="${(c.y - 10).toFixed(1)}" text-anchor="middle" fill="#eef2f6" font-size="11">${c.maxKg}kg</text>
+        <text x="${c.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#9aa6b2" font-size="10">${c.date.slice(5)}</text>
+      `).join('');
+
+      svg.innerHTML = `
+        <line x1="${padX}" y1="${H - padY}" x2="${W - padX}" y2="${H - padY}" stroke="#2a3340" />
+        <polyline fill="none" stroke="#38bdf8" stroke-width="3" points="${polyline}" />
+        ${dots}
+      `;
+
+      const first = points[0].maxKg;
+      const last = points[points.length - 1].maxKg;
+      const diff = last - first;
+      const sign = diff > 0 ? '+' : '';
+      summary.textContent = `${name} — Massimo recente: ${last} kg (variazione dal primo log: ${sign}${diff.toFixed(1)} kg)`;
+    }
+
+    function deleteHistory(id) {
+      state.history = state.history.filter(h => h.id !== id);
+      saveState();
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'gymtrack-v2-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.routines) || !parsed.routines.length) throw new Error();
+          state = parsed;
+          saveState();
+        } catch {
+          alert('File JSON non valido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/"/g, '&quot;');
+    }
+
+    render();
+  </script>
+</body>
+</html>
